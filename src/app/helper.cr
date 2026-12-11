@@ -13,9 +13,15 @@ RESERVED_PATHS =
     health:   ".health",
   }
 
+def path_within?(path : String, base : String) : Bool
+  return true if path == base
+  base = base + File::SEPARATOR unless base.ends_with?(File::SEPARATOR)
+  path.starts_with?(base)
+end
+
 def valid_path?(path : String)
   expanded_path = File.expand_path path
-  return {false, nil} unless expanded_path.starts_with?(Settings.root) # path cannot be outside of root
+  return {false, nil} unless path_within?(expanded_path, Settings.root) # path cannot be outside of root
 
   request_path = expanded_path.lchop(Settings.root).split('/', remove_empty: true)
   return {true, nil} if request_path.size == 1 && (RESERVED_PATHS.values.any? request_path[0]) # path can be a reserved path
@@ -57,7 +63,7 @@ def index_paths(paths : Array(String), depth = 0, zip_sizer = nil) : Array(FileS
     real_path = File.expand_path(full_path(path))
     valid, info = valid_path? real_path
     next if !valid || info.nil?
-    next if info.directory? && p_set.any? { |e| real_path.starts_with? e }
+    next if info.directory? && p_set.any? { |e| path_within?(real_path, e) }
     p_set.add real_path
     indexed << FileSystem.index(real_path, depth, nil, zip_sizer)
   end

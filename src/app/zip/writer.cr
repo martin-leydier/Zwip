@@ -1,6 +1,8 @@
 require "./zip_structs.cr"
 
 require "../io_helpers/crc_wrapper.cr"
+require "../io_helpers/yielding_range_writer.cr"
+require "./crc_cache.cr"
 require "../filesystem.cr"
 
 class ZipWriteIO
@@ -56,11 +58,7 @@ class ZipWriteIO
       compressed_size: file.size
     )
 
-    crc_wrapper = CRCWrapper.new @io
-    File.open(file.real_path, "r") do |file|
-      IO.copy(file, crc_wrapper)
-    end
-    crc32 : UInt32 = crc_wrapper.crc32
+    crc32 = write_file_data(file)
 
     write_struct ZipStructs::DataDescriptor64.new(
       signature: 0x08074b50,
@@ -100,6 +98,30 @@ class ZipWriteIO
       relative_header_offset: lfh_offset,
     ), @central_directory_IO
     @entries_count += 1
+  end
+
+  # Writes the content of *file* and returns its CRC32.
+  #
+  # When writing through a `RangeWriter` and none of the file's bytes are part of the selected
+  # range, the file isn't read at all if its CRC32 is already known.
+  private def write_file_data(file : FileSystem::FileSystemEntry) : UInt32
+    io = @io
+    if io.is_a?(YieldingRangeWriter) && !io.wants?(io.pos, file.size)
+      if crc32 = CRCCache.get?(file)
+        io.skip(file.size)
+        return crc32
+      end
+    end
+
+    crc_wrapper = CRCWrapper.new io
+    File.open(file.real_path, "r") do |f|
+      # Copy exactly the indexed size: the archive layout (offsets, sizes) is computed from it
+      copied = IO.copy(f, crc_wrapper, file.size)
+      raise IO::Error.new("File #{file.path} shrank while being archived") if copied != file.size
+    end
+    crc32 = crc_wrapper.crc32
+    CRCCache.set(file, crc32)
+    crc32
   end
 
   def write_end_of_archive

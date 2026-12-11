@@ -116,3 +116,8 @@ def get_prev_folder(path)
 
   return URI.decode_www_form(path_split[-2], plus_to_space: false)
 end
+
+# Strong entity tag for a single served file, derived from its size and modification time
+def file_etag(file : FileSystem::FileSystemEntry) : String
+  %("#{file.size.to_s(16)}-#{file.modification_time.to_unix_ns.to_s(16)}")
+end

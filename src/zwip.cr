@@ -6,8 +6,8 @@ require "./app/config.cr"
 require "./app/file_storage.cr"
 require "./app/filesystem.cr"
 require "./app/helper.cr"
-require "./app/io_helpers/skipping_response.cr"
-require "./app/io_helpers/yielding_wrapper.cr"
+require "./app/http_range.cr"
+require "./app/io_helpers/yielding_range_writer.cr"
 require "./app/zip/writer.cr"
 require "./macros/helper.cr"
 
@@ -29,38 +29,87 @@ get "/#{RESERVED_PATHS[:download]}" do |env|
   view "site/download"
 end
 
-get "/#{RESERVED_PATHS[:zip]}" do |env|
-  env.response.headers.add("Accept-Ranges", "none")
-  files = env.params.query.fetch_all("files")
-  indexed = nil
+def send_single_file(file, env)
+  env.response.headers["ETag"] = file_etag(file)
+  env.response.headers["Last-Modified"] = HTTP.format_time(file.modification_time)
+  log({action: "Download started", files: [file.path], estimated_size: file.size, range: env.request.headers["Range"]?}, env)
+  send_file env, file.real_path, filename: file.basename, disposition: "attachment"
+  env
+end
 
-  sizer = ZipSizer.new
-  indexed = index_paths(files, -1, sizer)
+def send_zip(indexed, sizer, env)
   zip_size = sizer.size
+  etag = sizer.etag
+  last_modified = HTTP.format_time(sizer.last_modified)
+  env.response.content_type = "application/zip"
+  env.response.headers["Content-Disposition"] = "attachment; filename=\"download.zip\""
+  env.response.headers["Accept-Ranges"] = "bytes"
+  env.response.headers["ETag"] = etag
+  env.response.headers["Last-Modified"] = last_modified
+  ranges = [{0u64, zip_size - 1}]
+  part_headers = trailer = nil
+  range_header = env.request.headers["Range"]?
 
-  if indexed.nil?
-    next env.redirect "/#{RESERVED_PATHS[:download]}"
+  # Range handling is only defined for GET (RFC 9110 §14.2): a HEAD gets the full 200 headers
+  if env.request.method == "GET" && range_header && HTTPRange.if_range_ok?(env.request, etag, last_modified)
+    case parsed = HTTPRange.parse(range_header, zip_size)
+    when :unsatisfiable
+      env.response.status_code = 416
+      env.response.headers["Content-Range"] = "bytes */#{zip_size}"
+      env.response.content_length = 0
+      return env
+    when Array
+      ranges = parsed
+      env.response.status_code = 206
+      if ranges.size == 1
+        env.response.headers["Content-Range"] = "bytes #{ranges[0][0]}-#{ranges[0][1]}/#{zip_size}"
+      else
+        # multipart/byteranges (RFC 9110 §14.6): each part carries its own Content-Range
+        boundary = HTTPRange.new_boundary
+        part_headers = ranges.map { |r| HTTPRange.part_header(boundary, "application/zip", r, zip_size) }
+        trailer = HTTPRange.multipart_end(boundary)
+        env.response.content_type = HTTPRange.multipart_content_type(boundary)
+      end
+    end
   end
 
-  if indexed.size == 1 && !indexed[0].directory?
-    log({action: "Download started", files: indexed.map { |e| e.path }, estimated_size: indexed[0].size}, env)
-    send_file env, indexed[0].real_path, filename: indexed[0].basename, disposition: "attachment"
-  elsif indexed.size > 0
-    log({action: "Download started", files: indexed.map { |e| e.path }, estimated_size: zip_size}, env)
-    env.response.content_type = "application/zip"
-    env.response.headers["content-disposition"] = "attachment; filename=\"download.zip\""
-    env.response.headers["content-length"] = zip_size.to_s
-    zip = ZipWriteIO.new(YieldingWrapper.new(SkippingResponse.new(env.response, 0u64..UInt64::MAX)))
+  env.response.content_length = YieldingRangeWriter.output_size(ranges, part_headers, trailer)
+  # HEAD only needs the headers: don't build an archive just to discard it
+  return env if env.request.method == "HEAD"
 
+  log({action: "Download started", files: indexed.map { |e| e.path }, estimated_size: zip_size, ranges: (ranges if env.response.status_code == 206)}, env)
+  zip = ZipWriteIO.new(YieldingRangeWriter.new(env.response, ranges, part_headers, trailer))
+  begin
     indexed.each do |e|
       e.each_file do |f|
         zip.add(f)
       end
     end
     zip.write_end_of_archive
-  else
-    env.redirect "/#{RESERVED_PATHS[:download]}"
+  rescue YieldingRangeWriter::Done
+    log({action: "Download done", files: indexed.map { |e| e.path }}, env)
+  rescue HTTP::Server::ClientError
+    log({action: "Download interrupted", files: indexed.map { |e| e.path }}, env)
   end
+
+  env
+end
+
+get "/#{RESERVED_PATHS[:zip]}" do |env|
+  files = env.params.query.fetch_all("files")
+
+  sizer = ZipSizer.new
+  indexed = index_paths(files, -1, sizer)
+
+  if indexed.size == 1 && !indexed[0].directory?
+    next send_single_file indexed[0], env
+  end
+
+  if indexed.size > 0
+    next send_zip indexed, sizer, env
+  end
+
+  env.redirect "/#{RESERVED_PATHS[:download]}"
   env
 end
 

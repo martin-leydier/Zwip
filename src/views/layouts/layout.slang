@@ -37,7 +37,7 @@ html style="background-color: #f9f9fa;"
           - env.request.path.split('/', remove_empty: true).each do |part|
             - path += part + "/"
             i.fas.fa-fw.fa-slash.path-separator
-            a href=path onclick="event.preventDefault();navigateContent('#{path}')"
+            a href=path onclick="event.preventDefault();navigateContent('#{URI.encode_www_form path, space_to_plus: false}')"
               == HTML.escape(URI.decode_www_form part, plus_to_space: false)
       #rightmenu
         a.item.tooltip.tooltip-bottom#searchToggle href="#" data-tooltip="Search in current folder (/)" onclick="event.preventDefault();toggleSearch()"

@@ -16,8 +16,9 @@ version = gen_version
 before_get do |env|
   request_path = full_path env
   unless valid_path?(request_path)[0]
-    env.redirect "/"
-    halt env, status_code: 307
+    # redirect closes the response: Kemal then skips the remaining filters and the route
+    env.redirect "/", 307
+    halt env
   end
 end
 
@@ -124,7 +125,6 @@ get "/" do |env|
 end
 
 get "/*" do |env|
-  halt env if env.response.status_code == 307
   path = env.request.path
   files = FileSystem.index(full_path env)
   if files.is_a? FileSystem::FileSystemDirectory

@@ -1,5 +1,9 @@
 require "baked_file_system"
 
+{".woff2" => "font/woff2", ".ttf" => "font/ttf", ".ico" => "image/x-icon"}.each do |ext, type|
+  MIME.register(ext, type) unless MIME.from_extension?(ext)
+end
+
 class FileStorage
   START_TIME = Time.local
   BakedFileSystem.load("../../public", __DIR__)
@@ -15,13 +19,16 @@ class FileStorage
       resp.status_code = 304
       return
     end
-    if req.headers["Accept-Encoding"]? =~ /gzip/
+    if !file.stored_compressed?
+      resp.content_length = file.size
+      resp.write(file.raw)
+    elsif req.headers["Accept-Encoding"]? =~ /gzip/
       resp.headers["Content-Encoding"] = "gzip"
       resp.content_length = file.compressed_size
-      file.write_to_io(resp, compressed: true)
+      resp.write(file.raw)
     else
       resp.content_length = file.size
-      file.write_to_io(resp, compressed: false)
+      Compress::Gzip::Reader.open(file.raw_io) { |gz| IO.copy(gz, resp) }
     end
   end
 

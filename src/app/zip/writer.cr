@@ -3,11 +3,12 @@ require "./zip_structs.cr"
 require "../io_helpers/crc_wrapper.cr"
 require "../io_helpers/yielding_range_writer.cr"
 require "./crc_cache.cr"
+require "./entry_namer.cr"
 require "../filesystem.cr"
 
 class ZipWriteIO
   @entries_count : UInt64 = 0
-  @added_files = Set(String).new
+  @namer = ZipEntryNamer.new
 
   def initialize(@io : IO)
     # minimum size for a 1-file archive
@@ -43,10 +44,9 @@ class ZipWriteIO
 
   def add(file : FileSystem::FileSystemEntry) : Nil
     lfh_offset = @io.tell
-    # Must match ZipSizer#add (same name, same deduplication), the archive size depends on it
-    file_path = file.zip_entry_name
-    new_file = @added_files.add? file_path
-    return unless new_file
+    # Must match ZipSizer#add (same names, same deduplication), the archive size depends on it
+    file_path = @namer.name_for(file)
+    return if file_path.nil?
 
     write_struct ZipStructs::LocalFileHeader.new(
       signature: 0x04034b50,

@@ -19,7 +19,7 @@ class ZipSizer
   end
 
   def add(file : FileSystem::FileSystemEntry) : Nil
-    file_path = file.path[1..]
+    file_path = file.zip_entry_name
     new_file = @added_files.add? file_path
     return unless new_file
 

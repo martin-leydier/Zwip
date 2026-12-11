@@ -18,18 +18,33 @@ class ZipWriteIO
     io.write Slice.new(pointerof(s), 1).to_unsafe_bytes
   end
 
+  # The DOS date format stores the year as an offset from 1980 on 7 bits
+  DOS_MIN_TIME = Time.utc(1980, 1, 1)
+  DOS_MAX_TIME = Time.utc(2107, 12, 31, 23, 59, 58)
+
   # https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-dosdatetimetofiletime
   private def to_dos_time(time : Time) : UInt16
+    time = clamp_dos(time)
     (time.second.to_u16 // 2) | (time.minute.to_u16 << 5) | (time.hour.to_u16 << 10)
   end
 
   private def to_dos_date(date : Time) : UInt16
+    date = clamp_dos(date)
     date.day.to_u16 | (date.month.to_u16 << 5) | ((date.year - 1980).to_u16 << 9)
+  end
+
+  # Times outside of what DOS dates can represent are clamped to the nearest representable one
+  private def clamp_dos(time : Time) : Time
+    time = time.to_utc
+    return DOS_MIN_TIME if time < DOS_MIN_TIME
+    return DOS_MAX_TIME if time > DOS_MAX_TIME
+    time
   end
 
   def add(file : FileSystem::FileSystemEntry) : Nil
     lfh_offset = @io.tell
-    file_path = file.path[1..]
+    # Must match ZipSizer#add (same name, same deduplication), the archive size depends on it
+    file_path = file.zip_entry_name
     new_file = @added_files.add? file_path
     return unless new_file
 

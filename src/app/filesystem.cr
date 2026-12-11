@@ -27,6 +27,13 @@ module FileSystem
       @file_info.modification_time
     end
 
+    # Name of this entry inside a zip archive: relative to the root, `/` separated.
+    # A `\` is legal in a Linux file name but some Windows extractors treat it as a path
+    # separator (`a\..\..\evil.bat` would then escape the extraction folder), so it is replaced.
+    def zip_entry_name : String
+      path.lchop(File::SEPARATOR).gsub('\\', '_')
+    end
+
     def type
       @file_info.type
     end

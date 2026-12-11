@@ -190,6 +190,7 @@ function navigateContent(path, pushState = true) {
 
         let content = document.getElementById('content')
         content.parentNode.replaceChild(xhr.response.getElementById('content'), content);
+        closeSearch();
       }
       else {
         console.error("Failed to load new page");
@@ -209,3 +210,55 @@ function navigateContent(path, pushState = true) {
 window.addEventListener("popstate", function(e) {
   navigateContent(location.pathname, false);
 });
+
+function searchHeader() {
+  return document.querySelector('body > .header');
+}
+
+function isSearchOpen() {
+  return searchHeader().classList.contains('search-open');
+}
+
+function searchContent() {
+  let input = document.getElementById('search');
+  let query = input.value.trim().toLowerCase();
+  let entries = document.querySelectorAll('#content > .entry:not(.parent-entry)');
+  entries.forEach(function(entry) {
+    let name = entry.querySelector('.content');
+    let match = query === "" || (name !== null && name.textContent.toLowerCase().includes(query));
+    entry.classList.toggle('filtered', !match);
+  });
+}
+
+function openSearch() {
+  let input = document.getElementById('search');
+  searchHeader().classList.add('search-open');
+  input.focus();
+  input.select();
+}
+
+function closeSearch() {
+  let input = document.getElementById('search');
+  searchHeader().classList.remove('search-open');
+  input.value = "";
+  input.blur();
+  searchContent();
+}
+
+function toggleSearch() {
+  if (isSearchOpen()) {
+    closeSearch();
+  } else {
+    openSearch();
+  }
+}
+
+document.onkeydown = function(e) {
+  if (e.key === "/" && !isSearchOpen()) {
+    e.preventDefault();
+    openSearch();
+  }
+  else if (e.key === "Escape" && e.target.id === "search") {
+    closeSearch();
+  }
+}

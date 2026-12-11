@@ -74,6 +74,18 @@ def cart_empty?(env) : Bool
   end
 end
 
+def get_cart_count(env)
+  if env.request.cookies["cart"]?
+    begin
+      cart_paths = Array(String).from_json(URI.decode_www_form(env.request.cookies["cart"].value))
+      return cart_paths.size
+    rescue e : JSON::ParseException
+      return 0
+    end
+  end
+  return 0
+end
+
 def get_cart(env) : Array(FileSystem::FileSystemEntry)
   if env.request.cookies["cart"]?
     begin

@@ -40,12 +40,16 @@ html style="background-color: #f9f9fa;"
             a href=path onclick="event.preventDefault();navigateContent('#{path}')"
               == HTML.escape(URI.decode_www_form part, plus_to_space: false)
       #rightmenu
+        a.item.tooltip.tooltip-bottom#searchToggle href="#" data-tooltip="Search in current folder (/)" onclick="event.preventDefault();toggleSearch()"
+          i.fas.fa-fw.fa-search
+        #searchBar
+          input#search type="search" placeholder="Filter…" aria-label="Filter current folder" autocomplete="off" oninput="searchContent()"
         a.item.tooltip.tooltip-bottom#download data-tooltip="Download cart" href="/.download" onclick="event.preventDefault();navigateContent('/.download')"
           i.fas.fa-fw.fa-download
         a.item.tooltip.tooltip-bottom data-tooltip="Cart" href="/.list" onclick="event.preventDefault();navigateContent('/.list')"
           i.fas.fa-fw.fa-cart-arrow-down style="margin-right: .5rem;"
           span#cartCount
-            = get_cart(env).size
+            = get_cart_count(env)
         a.hide-sm.item target="_blank" rel="noopener noreferrer" href="https://github.com/martin-leydier/Zwip"
           img src="/images/logo.webp"
           | Zwip

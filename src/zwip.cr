@@ -15,7 +15,7 @@ version = gen_version
 
 before_get do |env|
   request_path = full_path env
-  unless valid_path?(request_path)[0]
+  if dot_segments?(URI.decode_www_form(env.request.path, plus_to_space: false)) || !valid_path?(request_path)[0]
     # redirect closes the response: Kemal then skips the remaining filters and the route
     env.redirect "/", 307
     halt env

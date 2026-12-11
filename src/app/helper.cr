@@ -44,6 +44,13 @@ def valid_path?(path : String)
   return {false, nil}
 end
 
+# Whether the (decoded) request *path* has a `.` or `..` segment. Browsers resolve those before
+# sending a request, and `valid_path?` validates the path once they are resolved while routes use
+# it as sent: `/x/../.list` would pass as `/.list` and then fail on the missing `x` folder.
+def dot_segments?(path : String) : Bool
+  path.split('/').any? { |s| s == "." || s == ".." }
+end
+
 def log(message, env : HTTP::Server::Context? = nil)
   JsonLogger.write_msg message, env
 end

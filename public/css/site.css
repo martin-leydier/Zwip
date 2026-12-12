@@ -69,6 +69,12 @@ body {
   display: none;
 }
 
+mark.search-match {
+  background-color: #ffe066;
+  color: inherit;
+  border-radius: 2px;
+}
+
 /* On small screens the search opens as a second header line */
 @media screen and (min-width: 0px) and (max-width: 720px) {
   .header {

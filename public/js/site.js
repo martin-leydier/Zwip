@@ -219,14 +219,122 @@ function isSearchOpen() {
   return searchHeader().classList.contains('search-open');
 }
 
+function isWordStart(chars, j) {
+  if (j === 0)
+    return true;
+  let prev = chars[j - 1];
+  let cur = chars[j];
+  if (/[\s_\-.\/()\[\]]/.test(prev))
+    return true;
+  // camelCase and letter/digit transitions
+  if (prev !== prev.toUpperCase() && cur !== cur.toLowerCase())
+    return true;
+  return /\d/.test(cur) !== /\d/.test(prev);
+}
+
+// Fuzzy match: every query character must appear in name, in order.
+// Returns null when there is no match, otherwise the indices (in code points)
+// of the best alignment, favouring consecutive runs and word starts.
+function fuzzyMatch(query, name) {
+  const CONSECUTIVE = 4, WORD_START = 3, GAP = 1;
+  let q = Array.from(query.replace(/\s+/g, "")).map(c => c.toLowerCase());
+  let chars = Array.from(name);
+  let lower = chars.map(c => c.toLowerCase());
+  let m = q.length, n = chars.length;
+  if (m === 0)
+    return [];
+  if (m > n)
+    return null;
+
+  // score[i][j]: best score with q[i] matched at position j; from[i][j]: where q[i-1] was matched
+  let score = [], from = [];
+  for (let i = 0; i < m; i++) {
+    score.push(new Array(n).fill(-Infinity));
+    from.push(new Array(n).fill(-1));
+    let best = -Infinity, bestAt = -1; // best score[i-1][k] for k < j - 1
+    for (let j = i; j < n; j++) {
+      if (i > 0 && j >= 2 && score[i - 1][j - 2] > best) {
+        best = score[i - 1][j - 2];
+        bestAt = j - 2;
+      }
+      if (lower[j] !== q[i])
+        continue;
+      let bonus = 1 + (isWordStart(chars, j) ? WORD_START : 0);
+      if (i === 0) {
+        score[i][j] = bonus - (j > 0 ? GAP : 0);
+        continue;
+      }
+      let viaGap = best - GAP;
+      let viaRun = j > 0 ? score[i - 1][j - 1] + CONSECUTIVE : -Infinity;
+      if (viaRun >= viaGap && viaRun > -Infinity) {
+        score[i][j] = viaRun + bonus;
+        from[i][j] = j - 1;
+      }
+      else if (viaGap > -Infinity) {
+        score[i][j] = viaGap + bonus;
+        from[i][j] = bestAt;
+      }
+    }
+  }
+
+  let end = -1;
+  for (let j = 0; j < n; j++) {
+    if (score[m - 1][j] > -Infinity && (end < 0 || score[m - 1][j] > score[m - 1][end]))
+      end = j;
+  }
+  if (end < 0)
+    return null;
+  let positions = new Array(m);
+  for (let i = m - 1; i >= 0; i--) {
+    positions[i] = end;
+    end = from[i][end];
+  }
+  return positions;
+}
+
+// Replace the node's text with the name, wrapping matched characters in <mark>
+function highlightName(node, name, positions) {
+  node.textContent = "";
+  let chars = Array.from(name);
+  let matched = new Set(positions);
+  let i = 0;
+  while (i < chars.length) {
+    let isMatch = matched.has(i);
+    let start = i;
+    while (i < chars.length && matched.has(i) === isMatch)
+      i++;
+    let text = document.createTextNode(chars.slice(start, i).join(""));
+    if (isMatch) {
+      let mark = document.createElement("mark");
+      mark.className = "search-match";
+      mark.appendChild(text);
+      node.appendChild(mark);
+    }
+    else {
+      node.appendChild(text);
+    }
+  }
+}
+
 function searchContent() {
   let input = document.getElementById('search');
   let query = input.value.trim().toLowerCase();
   let entries = document.querySelectorAll('#content > .entry:not(.parent-entry)');
   entries.forEach(function(entry) {
-    let name = entry.querySelector('.content');
-    let match = query === "" || (name !== null && name.textContent.toLowerCase().includes(query));
-    entry.classList.toggle('filtered', !match);
+    let node = entry.querySelector('.content');
+    if (node === null) {
+      entry.classList.toggle('filtered', query !== "");
+      return;
+    }
+    if (node.dataset.name === undefined)
+      node.dataset.name = node.textContent;
+    let name = node.dataset.name;
+    let positions = query === "" ? [] : fuzzyMatch(query, name);
+    entry.classList.toggle('filtered', positions === null);
+    if (positions !== null && positions.length > 0)
+      highlightName(node, name, positions);
+    else
+      node.textContent = name;
   });
 }
 

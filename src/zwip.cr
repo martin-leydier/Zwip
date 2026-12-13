@@ -91,4 +91,5 @@ FileStorage.files.each do |file|
   end
 end
 
+Fiber::ExecutionContext.default.resize(Fiber::ExecutionContext.default_workers_count)
 Kemal.run

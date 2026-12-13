@@ -81,7 +81,7 @@ get "/*" do |env|
   if files.is_a? FileSystem::FileSystemDirectory
     view "site/index"
   else
-    send_file env, files.real_path, filename: files.basename, disposition: "attachment"
+    env.redirect "/"
   end
 end
 

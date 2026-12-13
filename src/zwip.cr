@@ -1,4 +1,4 @@
-require "kilt/slang"
+require "slang"
 require "kemal"
 require "html"
 

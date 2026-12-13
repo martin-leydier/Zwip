@@ -4,10 +4,10 @@
 # This can be used in a view, or in a route block
 macro view(path)
   {% if path.split("/").last.starts_with?('_') %}
-    Kilt.render "#{__DIR__}/views/#{{{path}}}.slang"
+    String.build { |str| Slang.embed("#{__DIR__}/views/#{{{path}}}.slang", "str") }
   {% else %}
-    content = Kilt.render "#{__DIR__}/views/#{{{path}}}.slang"
-    Kilt.render "#{__DIR__}/views/layouts/layout.slang"
+    content = String.build { |str| Slang.embed("#{__DIR__}/views/#{{{path}}}.slang", "str") }
+    String.build { |str| Slang.embed("#{__DIR__}/views/layouts/layout.slang", "str") }
   {% end %}
 end
 

@@ -19,8 +19,4 @@ dependencies:
     github: jeromegn/slang
   baked_file_system:
     github: schovi/baked_file_system
-  spec-kemal:
-    github: kemalcr/spec-kemal
-  kilt:
-    github: jeromegn/kilt
 

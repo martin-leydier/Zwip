@@ -43,10 +43,19 @@ get "/#{RESERVED_PATHS[:download]}" do |env|
 end
 
 def send_single_file(file, env)
-  env.response.headers["ETag"] = file_etag(file)
-  env.response.headers["Last-Modified"] = HTTP.format_time(file.modification_time)
-  log({action: "Download started", files: [file.path], estimated_size: file.size, range: env.request.headers["Range"]?}, env)
-  send_file env, file.real_path, filename: file.basename, disposition: "attachment"
+  file.open_verified do |f|
+    env.response.headers["ETag"] = file_etag(file)
+    env.response.headers["Last-Modified"] = HTTP.format_time(file.modification_time)
+    log({action: "Download started", files: [file.path], estimated_size: file.size, range: env.request.headers["Range"]?}, env)
+    # Serving the verified descriptor: opening *real_path* again could open another file
+    path = FileSystem::PROC_FD ? "/proc/self/fd/#{f.fd}" : file.real_path
+    send_file env, path, file.mime, filename: file.basename, disposition: "attachment"
+  end
+  env
+rescue e : FileSystem::ChangedError
+  # Raised before anything is sent: answered like any other invalid path
+  log({action: "Download refused", files: [file.path], reason: e.message}, env)
+  env.redirect "/#{RESERVED_PATHS[:download]}"
   env
 end
 

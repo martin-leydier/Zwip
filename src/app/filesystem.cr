@@ -5,6 +5,13 @@ require "./zip/sizer.cr"
 module FileSystem
   extend self
 
+  # Whether `/proc/self/fd` is available (Linux) to find the path an open file really has
+  PROC_FD = Dir.exists?("/proc/self/fd")
+
+  # Raised when opening an indexed file opens something else than what was indexed
+  class ChangedError < IO::Error
+  end
+
   class FileSystemEntry
     getter real_path : String
     getter basename : String
@@ -40,6 +47,26 @@ module FileSystem
 
     def directory?
       false
+    end
+
+    # Opens the file for reading, making sure the file opened is the one that was indexed.
+    #
+    # Paths are validated (no symlink, inside the root) when indexed, but a zip stream may open
+    # a file hours later: by then the file, or one of its parent directories, may have been
+    # replaced by a symlink pointing outside of the root. Raises `ChangedError` in that case,
+    # always before yielding.
+    def open_verified(& : File ->)
+      File.open(@real_path, "r") do |f|
+        # Same inode as indexed: the file itself wasn't replaced (by a symlink or anything else)
+        unless f.info.same_file?(@file_info)
+          raise ChangedError.new("File #{path} was replaced since it was indexed")
+        end
+        # Where the descriptor really points to: a parent directory wasn't replaced either
+        if PROC_FD && File.realpath("/proc/self/fd/#{f.fd}") != @real_path
+          raise ChangedError.new("File #{path} was moved since it was indexed")
+        end
+        yield f
+      end
     end
 
     def to_s(io)

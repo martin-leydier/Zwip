@@ -129,7 +129,7 @@ class ZipWriteIO
     end
 
     crc_wrapper = CRCWrapper.new io
-    File.open(file.real_path, "r") do |f|
+    file.open_verified do |f|
       # Copy exactly the indexed size: the archive layout (offsets, sizes) is computed from it
       copied = IO.copy(f, crc_wrapper, file.size)
       raise IO::Error.new("File #{file.path} shrank while being archived") if copied != file.size

@@ -121,6 +121,13 @@ def build_dl(cart : Array(FileSystem::FileSystemEntry)) : String
   end
 end
 
+# Decoded path of the parent directory of the decoded *path*, with a trailing slash
+def parent_path(path : String) : String
+  segments = path.split('/', remove_empty: true)
+  return "/" if segments.size < 2
+  "/" + segments[0...-1].join('/') + "/"
+end
+
 def get_prev_folder(path)
   path_split = path.split("/", remove_empty: true)
   return "/" if path_split.size < 2

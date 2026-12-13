@@ -2,7 +2,8 @@
 - if env.request.path != "/"
   - first_entry = false
   .entry.parent-entry.tooltip.tooltip-bottom data-tooltip="Go back to parent directory"
-    a.highlightable.entry-link href="#{env.request.path}.." onclick="event.preventDefault();navigateContent('#{URI.encode_www_form decoded_path(env), space_to_plus: false}..')"
+    - parent = parent_path(decoded_path(env))
+    a.highlightable.entry-link href="#{url_path(parent, true)}" onclick="event.preventDefault();navigateContent('#{URI.encode_www_form parent, space_to_plus: false}')"
       i.fas.fa-fw.fa-arrow-left
       .content.mono
         = get_prev_folder(env.request.path)

@@ -179,6 +179,8 @@ function navigateContent(path, pushState = true) {
   path = decodeURIComponent(path).split('/').map(encodeURIComponent).join('/');
   if (path[0] !== '/')
     path = window.location.pathname + path
+  // A path starting with '//' would be protocol-relative: a request to another host
+  path = path.replace(/\/{2,}/g, '/');
 
   let header = document.querySelector('body > .header');
   header.classList.toggle('loading');

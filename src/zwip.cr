@@ -20,6 +20,16 @@ before_get do |env|
     env.redirect "/", 307
     halt env
   end
+
+  # Empty segments (`//a/`, `/%2Fa/`) are redirected to the canonical path: links built from
+  # a path starting with `//` would be protocol-relative, pointing to another host
+  decoded = decoded_path(env)
+  if decoded.includes?("//")
+    location = url_path(decoded, trailing_slash: decoded.ends_with?('/'))
+    location += "?#{env.request.query}" if env.request.query
+    env.redirect location, 301
+    halt env
+  end
 end
 
 get "/#{RESERVED_PATHS[:health]}" do |env|

@@ -27,6 +27,8 @@ get "/#{RESERVED_PATHS[:health]}" do |env|
 end
 
 get "/#{RESERVED_PATHS[:download]}" do |env|
+  # only the paths are needed: no need to index directories' content
+  cart = get_cart(env, 0)
   view "site/download"
 end
 
@@ -128,6 +130,11 @@ get "/*" do |env|
   path = env.request.path
   files = FileSystem.index(full_path env)
   if files.is_a? FileSystem::FileSystemDirectory
+    # the listing's links are relative to the directory: its URL must end with a /
+    unless path.ends_with?('/')
+      env.redirect url_path(decoded_path(env), trailing_slash: true), 301
+      next env
+    end
     view "site/index"
   else
     env.redirect "/"

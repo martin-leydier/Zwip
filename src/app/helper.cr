@@ -60,7 +60,21 @@ def full_path(path : String)
 end
 
 def full_path(env : HTTP::Server::Context)
-  File.join(Settings.root, URI.decode_www_form(env.request.path, plus_to_space: false))
+  File.join(Settings.root, decoded_path(env))
+end
+
+# The request path, percent-decoded
+def decoded_path(env : HTTP::Server::Context) : String
+  URI.decode_www_form(env.request.path, plus_to_space: false)
+end
+
+# Canonical URL path for the decoded *path*: each segment percent-encoded, empty segments
+# dropped (so it can't start with `//`, which browsers would read as another host)
+def url_path(path : String, trailing_slash = false) : String
+  segments = path.split('/', remove_empty: true).map { |s| URI.encode_path_segment(s) }
+  url = "/" + segments.join('/')
+  url += "/" if trailing_slash && !segments.empty?
+  url
 end
 
 def index_paths(paths : Array(String), depth = 0, zip_sizer = nil) : Array(FileSystem::FileSystemEntry)
@@ -77,48 +91,32 @@ def index_paths(paths : Array(String), depth = 0, zip_sizer = nil) : Array(FileS
   return indexed
 end
 
-def cart_empty?(env) : Bool
-  return false unless env.request.cookies["cart"]?
-  begin
-    cart_paths = Array(String).from_json(env.request.cookies["cart"].value)
-    return cart_paths.empty?
-  rescue e : JSON::ParseException
-    return false
-  end
+# The paths stored in the cart cookie, as written by site.js (an URI-encoded JSON array of
+# strings). Empty when there is no cookie or it can't be parsed. Paths are not validated.
+def cart_paths(env) : Array(String)
+  cookie = env.request.cookies["cart"]?
+  return [] of String if cookie.nil?
+  Array(String).from_json(URI.decode_www_form(cookie.value, plus_to_space: false))
+rescue JSON::ParseException
+  [] of String
 end
 
-def get_cart_count(env)
-  if env.request.cookies["cart"]?
-    begin
-      cart_paths = Array(String).from_json(URI.decode_www_form(env.request.cookies["cart"].value))
-      return cart_paths.size
-    rescue e : JSON::ParseException
-      return 0
-    end
-  end
-  return 0
+def get_cart_count(env) : Int32
+  cart_paths(env).size
 end
 
-def get_cart(env) : Array(FileSystem::FileSystemEntry)
-  if env.request.cookies["cart"]?
-    begin
-      cart_paths = Array(String).from_json(URI.decode_www_form(env.request.cookies["cart"].value))
-      return index_paths(cart_paths, -1)
-    rescue e : JSON::ParseException
-      return [] of FileSystem::FileSystemEntry
-    end
-  end
-  return [] of FileSystem::FileSystemEntry
+# The valid entries of the cart, indexed *depth* levels deep: the default indexes directories
+# fully (their size is the sum of their content), 0 is enough when only their paths are needed.
+def get_cart(env, depth = -1) : Array(FileSystem::FileSystemEntry)
+  index_paths(cart_paths(env), depth)
 end
 
-def build_dl(env)
-  cart = get_cart(env)
+# Download link of a zip archive containing *cart*'s entries
+def build_dl(cart : Array(FileSystem::FileSystemEntry)) : String
   String.build do |io|
     io << "/.zip?files="
     cart.join(io, "&files=") do |item, join_io|
       URI.encode_www_form(item.path, join_io, space_to_plus: false)
-    end
-    cart.each do |item|
     end
   end
 end

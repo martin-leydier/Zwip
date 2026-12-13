@@ -2,19 +2,16 @@
 - if env.request.path != "/"
   - first_entry = false
   .entry.parent-entry.tooltip.tooltip-bottom data-tooltip="Go back to parent directory"
-    a.highlightable.entry-link href="#{env.request.path}.." onclick="event.preventDefault();navigateContent('#{URI.encode_www_form env.request.path, space_to_plus: false}..')"
+    a.highlightable.entry-link href="#{env.request.path}.." onclick="event.preventDefault();navigateContent('#{URI.encode_www_form decoded_path(env), space_to_plus: false}..')"
       i.fas.fa-fw.fa-arrow-left
       .content.mono
         = get_prev_folder(env.request.path)
 - files.each do |file|
-  - if file.directory?
-    - lnk = "#{file.basename}/"
-  - else
-    - lnk = ""
+  - lnk = "#{file.basename}/"
   div class="entry #{"line" unless first_entry}"
     - first_entry = false
     - if file.directory?
-      a.highlightable.entry-link href=lnk onclick="event.preventDefault();navigateContent('#{URI.encode_www_form lnk, space_to_plus: false}')"
+      a.highlightable.entry-link href="#{URI.encode_path_segment file.basename}/" onclick="event.preventDefault();navigateContent('#{URI.encode_www_form lnk, space_to_plus: false}')"
         i.fas.fa-fw.fa-folder
         .content.mono
           = file.basename

@@ -1,7 +1,7 @@
 function getCookie(cname) {
   let name = cname + "=";
-  let decodedCookie = decodeURIComponent(document.cookie);
-  let ca = decodedCookie.split(';');
+  // Values are returned as stored: the caller decodes them (decoding twice breaks on '%')
+  let ca = document.cookie.split(';');
   for(let i = 0; i <ca.length; i++) {
     let c = ca[i];
     while (c.charAt(0) == ' ') {
@@ -49,7 +49,7 @@ function addCart(path) {
     cartArray.push(path);
     setCart(cartArray);
   }
-  console.debug("cart: " + JSON.parse(decodeURIComponent(getCookie("cart"))));
+  console.debug("cart: " + getCart());
   event.stopImmediatePropagation();
 }
 
@@ -84,9 +84,10 @@ async function multiDownload() {
   for (let i = cartArray.length - 1; i >= 0; i--) {
     let link = document.createElement("a");
     link.download = cartArray[i];
-    link.href = "/.zip?files=" + encodeURI(cartArray[i]);
+    link.href = "/.zip?files=" + encodeURIComponent(cartArray[i]);
     link.click();
-    removeFromCart(cartArray[i]);
+    // removeFromCart expects an encoded path, like the views give it
+    removeFromCart(encodeURIComponent(cartArray[i]));
     await sleep(500);
   }
 }
@@ -163,7 +164,7 @@ function generateBreadCrumb() {
     }
     else {
       path += curPathArray[i] + "/";
-      breadcrumb_part = createPart(path, decodeURI(curPathArray[i]));
+      breadcrumb_part = createPart(path, decodeURIComponent(curPathArray[i]));
     }
     breadcrumb_tree.appendChild(createSeparator());
     breadcrumb_tree.appendChild(breadcrumb_part);
@@ -172,8 +173,10 @@ function generateBreadCrumb() {
   breadcrumb.parentNode.replaceChild(breadcrumb_tree, breadcrumb);
 }
 
+// *path* is percent-encoded. It is re-encoded segment by segment so that '#', '?' or '%'
+// in a name stay part of the path, while '/' (possibly sent as %2F) stays a separator.
 function navigateContent(path, pushState = true) {
-  path = decodeURIComponent(path);
+  path = decodeURIComponent(path).split('/').map(encodeURIComponent).join('/');
   if (path[0] !== '/')
     path = window.location.pathname + path
 

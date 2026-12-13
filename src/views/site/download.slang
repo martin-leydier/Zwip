@@ -8,17 +8,17 @@
   .content
     i.fas.fa-file-archive.fa-3x
     h3 | Zip
-    - if cart_empty?(env)
+    - if cart.empty?
       | Cart is empty
     - else
-      a.button href="#{build_dl(env)}" onclick="clearCart();"
+      a.button href="#{build_dl(cart)}" onclick="clearCart();"
         i.download.icon
         ' Download
   hr
   .content
     i.fas.fa-link.fa-3x
     h3 | Multi-link
-    - if cart_empty?(env)
+    - if cart.empty?
       | Cart is empty
     - else
       .button.tooltip.tooltip-bottom.tooltip-large data-tooltip="Multi-link download will start one download per file in the cart. This allows you to pause/resume your download. Depending on the number of files, you may experience issues like crashes or slow-downs.&#XA;You may also get a warning from your browser about trying to download multiple files.&#XA;This requires JavaScript to be enabled" onclick="multiDownload()"

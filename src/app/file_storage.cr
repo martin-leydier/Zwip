@@ -15,6 +15,8 @@ class FileStorage
     resp.content_type = MIME.from_filename(file.path, "text/html")
     last_modified = START_TIME
     add_cache_headers(resp.headers, START_TIME)
+    # The body is gzipped or not depending on Accept-Encoding: caches must not mix them up
+    resp.headers["Vary"] = "Accept-Encoding"
     if cache_request?(ctx, START_TIME)
       resp.status_code = 304
       return

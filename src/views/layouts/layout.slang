@@ -8,7 +8,7 @@ html style="background-color: #f9f9fa;"
     meta name="mobile-web-app-capable" content="yes"
     meta name="apple-mobile-web-app-capable" content="yes"
     meta name="apple-mobile-web-app-status-bar-style" content="black"
-    link rel="stylesheet" href="/css/normalize.css"
+    link rel="stylesheet" href="/css/normalize.css?v=#{version}"
     link rel="stylesheet" href="/css/fontawesome.min.css?v=#{version}"
     link rel="stylesheet" href="/css/solid.min.css?v=#{version}"
     link rel="stylesheet" href="/css/tooltips.css?v=#{version}"
@@ -24,7 +24,7 @@ html style="background-color: #f9f9fa;"
           span.pl Home
         - if env.request.path == "/.list"
           i.fas.fa-fw.fa-slash.path-separator
-          a.header-inline-icon href="/.list" onclick="event.preventDefault();navigateContent('/.cart')" data-tooltip="Cart"
+          a.header-inline-icon href="/.list" onclick="event.preventDefault();navigateContent('/.list')" data-tooltip="Cart"
             i.fas.fa-fw.fa-cart-arrow-down.larger-icon
             span.pl Cart
         - elsif env.request.path == "/.download"
@@ -34,11 +34,11 @@ html style="background-color: #f9f9fa;"
             span.pl Download
         - else
           - path = "/"
-          - env.request.path.split('/', remove_empty: true).each do |part|
+          - decoded_path(env).split('/', remove_empty: true).each do |part|
             - path += part + "/"
             i.fas.fa-fw.fa-slash.path-separator
-            a href=path onclick="event.preventDefault();navigateContent('#{URI.encode_www_form path, space_to_plus: false}')"
-              == HTML.escape(URI.decode_www_form part, plus_to_space: false)
+            a href="#{url_path(path, true)}" onclick="event.preventDefault();navigateContent('#{URI.encode_www_form path, space_to_plus: false}')"
+              = part
       #rightmenu
         a.item.tooltip.tooltip-bottom#searchToggle href="#" data-tooltip="Search in current folder (/)" onclick="event.preventDefault();toggleSearch()"
           i.fas.fa-fw.fa-search

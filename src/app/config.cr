@@ -18,7 +18,8 @@ class Config
 
     OptionParser.parse do |parser|
       parser.banner = "Usage: #{PROGRAM_NAME} [options]"
-      parser.on "-h", "--help", "Show this help" do
+      # -h is --health (used by the Docker HEALTHCHECK), help is long form only
+      parser.on "--help", "Show this help" do
         puts parser
         exit
       end
@@ -37,7 +38,7 @@ class Config
         begin
           response = client.head("/.health")
           exit response.status_code == 200 ? 0 : 1
-        rescue IO::TimeoutError
+        rescue IO::Error # timeout, connection refused...
           exit 1
         end
       end

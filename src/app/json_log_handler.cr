@@ -1,56 +1,63 @@
 class JsonLogHandler < Kemal::BaseLogHandler
-  @builder : JSON::Builder
+  @builder = JSON::Builder.new STDOUT
   @all_headers : Bool
   @log_headers : Array(String)
+  @lock = Mutex.new
 
-  def initialize(@io : IO::FileDescriptor = STDOUT)
-    @builder = JSON::Builder.new(@io)
+  def initialize
     @builder.indent = "\t" unless Settings.kemal_env == "production"
     @all_headers = Settings.log_headers.any? { |e| e == "*" }
     @log_headers = Settings.log_headers
   end
 
+  private def emit
+    @lock.synchronize do
+      @builder.document do
+        @builder.object do
+          @builder.field "time", Time.local.to_s("%Y-%m-%dT%H:%M:%S.%L%:z")
+          yield
+        end
+      end
+      STDOUT << '\n'
+      STDOUT.flush
+    end
+  end
+
   def call(context : HTTP::Server::Context)
     elapsed = Time.measure { call_next(context) }
-    @builder.document do
-      @builder.object do
-        @builder.field "time", Time.local.to_s("%Y-%m-%dT%H:%M:%S.%L%:z")
-        log_http_context context
-        @builder.field "status", context.response.status_code
-        @builder.field "duration", elapsed.total_nanoseconds.to_i64
-      end
+    emit do
+      log_http_context context
+      @builder.field "status", context.response.status_code
+      @builder.field "duration", elapsed.total_nanoseconds.to_i64
     end
-
-    @io << '\n'
-    @io.flush
     context
   end
 
   # Only used to log Kemal's log, we chomp the last line feed
   def write(message : String)
-    @builder.document do
-      @builder.object do
-        @builder.field "time", Time.local.to_s("%Y-%m-%dT%H:%M:%S.%L%:z")
-        @builder.field "message", message[0..-2]
+    emit do
+      @builder.field "message", message.chomp
+    end
+  end
+
+  # Used by JsonLogBackend: entries of crystal's Log (Kemal's own messages & errors)
+  def write_entry(entry : ::Log::Entry)
+    emit do
+      @builder.field "level", entry.severity.label.downcase
+      @builder.field "source", entry.source unless entry.source.empty?
+      @builder.field "message", entry.message
+      if ex = entry.exception
+        @builder.field "exception", ex.inspect_with_backtrace
       end
     end
-
-    @io << '\n'
-    @io.flush
   end
 
   # Used by zwip's log() helper function
   def write_msg(message, context : HTTP::Server::Context? = nil)
-    @builder.document do
-      @builder.object do
-        @builder.field "time", Time.local.to_s("%Y-%m-%dT%H:%M:%S.%L%:z")
-        @builder.field "message", message
-        log_http_context context unless context.nil?
-      end
+    emit do
+      @builder.field "message", message
+      log_http_context context unless context.nil?
     end
-
-    @io << '\n'
-    @io.flush
   end
 
   # Tries to guess the request client's IP, based on headers & request address
@@ -67,18 +74,6 @@ class JsonLogHandler < Kemal::BaseLogHandler
     return "unknown" if ip_port.nil? || !ip_port.responds_to? :address
 
     return ip_port.address
-  end
-
-  # reopen log file
-  def reopen
-    log = Settings.log
-    if log.responds_to? :path
-      path = log.path
-      return unless path
-      new_io = File.open path, "a"
-      @io.reopen(new_io)
-      write_msg({action: "Log file re-opened", path: path})
-    end
   end
 
   # Log misc http values
@@ -100,6 +95,13 @@ class JsonLogHandler < Kemal::BaseLogHandler
   end
 end
 
-Signal::USR1.trap do
-  Kemal.config.logger.as(JsonLogHandler).reopen
+# adapater for crystal's stdlib logger
+class JsonLogBackend < Log::Backend
+  def initialize(@handler : JsonLogHandler)
+    super(:direct)
+  end
+
+  def write(entry : Log::Entry)
+    @handler.write_entry(entry)
+  end
 end

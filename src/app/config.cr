@@ -2,23 +2,12 @@ require "yaml"
 
 require "./json_log_handler.cr"
 
-class IOConverter
-  def self.from_json(parser : JSON::PullParser)
-    filename = parser.read_string
-    return STDOUT if filename.empty?
-    File.open filename, "a"
-  end
-end
-
 class Config
   include JSON::Serializable
   include JSON::Serializable::Strict
 
   property root : String = "/var/www"
   property port : UInt16 = 3000
-
-  @[JSON::Field(key: "log_path", converter: IOConverter)]
-  property log : IO::FileDescriptor = STDOUT
 
   property trust_headers_ip : Bool = false
   property log_headers : Array(String) = [] of String
@@ -71,7 +60,10 @@ end
 Settings = Config.load
 Kemal.config.app_name = "Zwip"
 Kemal.config.powered_by_header = false
-Kemal.config.logger = JsonLogHandler.new Settings.log
+JsonLogger = JsonLogHandler.new
+Kemal.config.logging = false
+Kemal.config.add_handler JsonLogger, 1
+Log.setup(:info, JsonLogBackend.new(JsonLogger))
 Kemal.config.shutdown_message = false
 Kemal.config.port = Settings.port.to_i32
 Kemal.config.env = Settings.kemal_env

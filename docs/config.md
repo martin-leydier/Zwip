@@ -7,12 +7,13 @@ The file sets multiple options for the application runtime. Here is the default 
 {
   "root": "/var/www",
   "port": 3000,
-  "log_path": null,
   "trust_headers_ip": false,
   "log_headers": [ "User-Agent", "Referer" ],
   "kemal_env": "production"
 }
 ```
+
+Zwip always logs to STDOUT, one JSON object per line.
 
 Here is a quick recap of each configuration option:
 
@@ -25,10 +26,6 @@ Here is a quick recap of each configuration option:
 - integer
 - can be overridden using the PORT environment variable
 - Port to listen to, Zwip will listen incoming requests at http://0.0.0.0:port/
-
-#### log_path
-- string or null
-- Path to a file Zwip will log incoming requests and actions to. If it is empty, Zwip will log to STDOUT
 
 #### trust_headers_ip
 - boolean

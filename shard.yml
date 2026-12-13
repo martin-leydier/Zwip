@@ -1,5 +1,5 @@
 name: Zwip
-version: 0.10.0
+version: 1.0.0
 
 authors:
   - Martin Leydier <martin.leydier@gmail.com>
@@ -19,4 +19,3 @@ dependencies:
     github: jeromegn/slang
   baked_file_system:
     github: schovi/baked_file_system
-

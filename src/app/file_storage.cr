@@ -12,8 +12,7 @@ class FileStorage
     req = ctx.request
     resp = ctx.response
     resp.status_code = 200
-    resp.content_type = MIME.from_filename(file.path, "text/html")
-    last_modified = START_TIME
+    resp.content_type = MIME.from_filename(file.path, "application/octet-stream")
     add_cache_headers(resp.headers, START_TIME)
     # The body is gzipped or not depending on Accept-Encoding: caches must not mix them up
     resp.headers["Vary"] = "Accept-Encoding"
@@ -24,7 +23,7 @@ class FileStorage
     if !file.stored_compressed?
       resp.content_length = file.size
       resp.write(file.raw)
-    elsif req.headers["Accept-Encoding"]? =~ /gzip/
+    elsif req.headers.includes_word?("Accept-Encoding", "gzip")
       resp.headers["Content-Encoding"] = "gzip"
       resp.content_length = file.compressed_size
       resp.write(file.raw)
